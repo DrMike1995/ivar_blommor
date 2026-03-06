@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Blomklassificerare — Ivar.E · NA24B</title>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.17.0/dist/tf.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=DM+Mono:wght@300;400&family=Fraunces:ital,opsz,wght@0,9..144,300;1,9..144,300&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --cream: #f7f2ea;
+      --parchment: #ede5d4;
+      --dark: #1a1209;
+      --brown: #3d2b1a;
+      --gold: #c8922a;
+      --rose: #c2534a;
+      --sage: #5a7a52;
+      --muted: #7a6b58;
+      --border: rgba(61,43,26,0.15);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background-color: var(--cream);
+      color: var(--dark);
+      font-family: 'DM Mono', monospace;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Subtle paper texture */
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background-image:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── HEADER ── */
+    header {
+      position: relative;
+      padding: 3rem 2rem 2rem;
+      border-bottom: 1.5px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.4rem;
+      text-align: center;
+      z-index: 1;
+    }
+
+    .byline {
+      font-family: 'DM Mono', monospace;
+      font-size: 0.68rem;
+      letter-spacing: 0.22em;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+
+    header h1 {
+      font-family: 'Playfair Display', serif;
+      font-size: clamp(2.2rem, 6vw, 3.8rem);
+      font-weight: 700;
+      line-height: 1.1;
+      color: var(--brown);
+      letter-spacing: -0.02em;
+    }
+
+    header h1 em {
+      font-style: italic;
+      color: var(--rose);
+    }
+
+    .subtitle {
+      font-family: 'Fraunces', serif;
+      font-style: italic;
+      font-size: 1rem;
+      color: var(--muted);
+      margin-top: 0.2rem;
+    }
+
+    /* ── DECORATIVE DIVIDERS ── */
+    .ornament {
+      display: flex;
+      align-items: center;
+      gap: 0.8rem;
+      margin: 0.5rem 0;
+      color: var(--gold);
+      font-size: 1.1rem;
+      opacity: 0.6;
+    }
+    .ornament::before, .ornament::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--gold);
+      opacity: 0.4;
+      max-width: 60px;
+    }
+
+    /* ── MAIN LAYOUT ── */
+    main {
+      position: relative;
+      z-index: 1;
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 2.5rem 1.5rem 4rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.8rem;
+    }
+
+    /* ── STATUS BOX ── */
+    .status-card {
+      background: white;
+      border: 1.5px solid var(--border);
+      border-radius: 2px;
+      padding: 1.1rem 1.4rem;
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      box-shadow: 2px 3px 0 var(--parchment);
+    }
+
+    .status-indicator {
+      width: 12px; height: 12px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      position: relative;
+    }
+    .status-indicator.loading {
+      background: var(--gold);
+      animation: pulse 1.2s ease-in-out infinite;
+    }
+    .status-indicator.ready {
+      background: var(--sage);
+      box-shadow: 0 0 0 3px rgba(90,122,82,0.2);
+    }
+    .status-indicator.error {
+      background: var(--rose);
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.5; transform: scale(0.85); }
+    }
+
+    .status-text { flex: 1; }
+    .status-label {
+      font-size: 0.65rem;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--muted);
+      display: block;
+      margin-bottom: 0.15rem;
+    }
+    .status-message {
+      font-size: 0.82rem;
+      color: var(--brown);
+    }
+
+    .status-badge {
+      font-size: 0.62rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      padding: 0.25rem 0.7rem;
+      border-radius: 1px;
+      font-weight: 400;
+    }
+    .status-badge.loading { background: rgba(200,146,42,0.12); color: var(--gold); border: 1px solid rgba(200,146,42,0.3); }
+    .status-badge.ready   { background: rgba(90,122,82,0.12);  color: var(--sage); border: 1px solid rgba(90,122,82,0.3); }
+    .status-badge.error   { background: rgba(194,83,74,0.1);   color: var(--rose); border: 1px solid rgba(194,83,74,0.25); }
+
+    /* ── UPLOAD AREA ── */
+    .upload-section {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .section-title {
+      font-size: 0.65rem;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--muted);
+      padding-bottom: 0.5rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .drop-zone {
+      position: relative;
+      border: 2px dashed var(--border);
+      border-radius: 2px;
+      padding: 3rem 2rem;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      background: white;
+    }
+    .drop-zone:hover, .drop-zone.dragover {
+      border-color: var(--gold);
+      background: rgba(200,146,42,0.03);
+    }
+    .drop-zone.has-image {
+      padding: 1rem;
+      border-style: solid;
+      border-color: var(--brown);
+    }
+
+    .drop-zone input[type="file"] {
+      position: absolute; inset: 0;
+      opacity: 0; cursor: pointer;
+      width: 100%; height: 100%;
+    }
+
+    .drop-icon {
+      font-size: 2.5rem;
+      margin-bottom: 0.8rem;
+      opacity: 0.4;
+      display: block;
+      transition: opacity 0.2s;
+    }
+    .drop-zone:hover .drop-icon { opacity: 0.7; }
+
+    .drop-cta {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.15rem;
+      color: var(--brown);
+      margin-bottom: 0.3rem;
+    }
+    .drop-hint {
+      font-size: 0.72rem;
+      color: var(--muted);
+      letter-spacing: 0.06em;
+    }
+
+    /* ── PREVIEW ── */
+    #preview-container {
+      display: none;
+      position: relative;
+    }
+    #preview-container.visible { display: block; }
+
+    #preview-img {
+      width: 100%;
+      max-height: 380px;
+      object-fit: contain;
+      display: block;
+      border: 1.5px solid var(--border);
+    }
+
+    .preview-change-hint {
+      font-size: 0.65rem;
+      color: var(--muted);
+      text-align: center;
+      margin-top: 0.5rem;
+      letter-spacing: 0.08em;
+    }
+
+    /* ── ANALYSE BUTTON ── */
+    #analyse-btn {
+      display: none;
+      margin: 0 auto;
+      padding: 0.85rem 2.5rem;
+      background: var(--brown);
+      color: var(--cream);
+      border: none;
+      cursor: pointer;
+      font-family: 'DM Mono', monospace;
+      font-size: 0.75rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      border-radius: 1px;
+      transition: background 0.2s, transform 0.1s;
+      box-shadow: 3px 3px 0 rgba(61,43,26,0.2);
+    }
+    #analyse-btn:hover { background: var(--dark); transform: translate(-1px,-1px); box-shadow: 4px 4px 0 rgba(61,43,26,0.2); }
+    #analyse-btn:active { transform: translate(1px,1px); box-shadow: 1px 1px 0 rgba(61,43,26,0.2); }
+    #analyse-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+    #analyse-btn.visible { display: block; }
+
+    /* ── RESULTS ── */
+    #results {
+      display: none;
+      flex-direction: column;
+      gap: 1.2rem;
+      animation: fadeUp 0.4s ease forwards;
+    }
+    #results.visible { display: flex; }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(12px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .result-winner {
+      background: white;
+      border: 1.5px solid var(--border);
+      border-left: 4px solid var(--gold);
+      padding: 1.4rem 1.6rem;
+      box-shadow: 3px 4px 0 var(--parchment);
+    }
+
+    .result-winner-label {
+      font-size: 0.62rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 0.4rem;
+    }
+
+    .result-winner-name {
+      font-family: 'Playfair Display', serif;
+      font-size: 2rem;
+      color: var(--brown);
+      line-height: 1;
+      margin-bottom: 0.6rem;
+    }
+
+    .result-winner-name span {
+      font-style: italic;
+      color: var(--rose);
+    }
+
+    .confidence-row {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .conf-number {
+      font-size: 1.6rem;
+      font-weight: 400;
+      color: var(--brown);
+      line-height: 1;
+    }
+
+    .conf-bar-wrap {
+      flex: 1;
+      min-width: 120px;
+      height: 6px;
+      background: var(--parchment);
+      border-radius: 0;
+      overflow: hidden;
+    }
+    .conf-bar {
+      height: 100%;
+      background: linear-gradient(90deg, var(--gold), var(--rose));
+      border-radius: 0;
+      width: 0;
+      transition: width 0.8s cubic-bezier(.23,1,.32,1);
+    }
+
+    .conf-label {
+      font-size: 0.66rem;
+      color: var(--muted);
+      letter-spacing: 0.1em;
+    }
+
+    /* certainty tag */
+    .certainty-tag {
+      display: inline-block;
+      font-size: 0.63rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      padding: 0.25rem 0.75rem;
+      border-radius: 1px;
+      margin-top: 0.6rem;
+    }
+    .certainty-high    { background: rgba(90,122,82,0.12);  color: var(--sage);  border: 1px solid rgba(90,122,82,0.3); }
+    .certainty-medium  { background: rgba(200,146,42,0.12); color: var(--gold); border: 1px solid rgba(200,146,42,0.3); }
+    .certainty-low     { background: rgba(194,83,74,0.1);   color: var(--rose); border: 1px solid rgba(194,83,74,0.25); }
+    .certainty-verylow { background: rgba(80,80,80,0.08);   color: #666;        border: 1px solid rgba(0,0,0,0.15); }
+
+    .unknown-note {
+      font-size: 0.75rem;
+      color: var(--muted);
+      font-style: italic;
+      margin-top: 0.5rem;
+      line-height: 1.5;
+    }
+
+    /* all classes breakdown */
+    .breakdown-title {
+      font-size: 0.65rem;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 0.8rem;
+    }
+
+    .class-row {
+      display: grid;
+      grid-template-columns: 110px 1fr 52px;
+      align-items: center;
+      gap: 0.75rem;
+      margin-bottom: 0.55rem;
+    }
+
+    .class-name {
+      font-size: 0.78rem;
+      color: var(--brown);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .class-name.winner { font-weight: 400; color: var(--rose); }
+
+    .class-bar-wrap {
+      height: 5px;
+      background: var(--parchment);
+      overflow: hidden;
+    }
+    .class-bar {
+      height: 100%;
+      width: 0;
+      transition: width 0.7s cubic-bezier(.23,1,.32,1);
+    }
+    .class-bar.winner { background: var(--rose); }
+    .class-bar.other  { background: rgba(61,43,26,0.3); }
+
+    .class-pct {
+      font-size: 0.72rem;
+      color: var(--muted);
+      text-align: right;
+    }
+
+    /* ── SPINNER ── */
+    .spinner-wrap {
+      display: none;
+      justify-content: center;
+      align-items: center;
+      gap: 0.8rem;
+      padding: 1.5rem;
+    }
+    .spinner-wrap.visible { display: flex; }
+    .spinner {
+      width: 22px; height: 22px;
+      border: 2px solid var(--parchment);
+      border-top-color: var(--brown);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spinner-text {
+      font-size: 0.72rem;
+      color: var(--muted);
+      letter-spacing: 0.1em;
+    }
+
+    /* ── FOOTER ── */
+    footer {
+      position: relative; z-index: 1;
+      border-top: 1.5px solid var(--border);
+      padding: 1.4rem 2rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+    .footer-name {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.05rem;
+      color: var(--brown);
+    }
+    .footer-class {
+      font-size: 0.65rem;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .footer-model {
+      font-size: 0.62rem;
+      color: var(--muted);
+      letter-spacing: 0.06em;
+    }
+
+    /* ── RESPONSIVE ── */
+    @media (max-width: 540px) {
+      .class-row { grid-template-columns: 90px 1fr 46px; }
+      footer { flex-direction: column; align-items: flex-start; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ══ HEADER ══ -->
+<header>
+  <p class="byline">Ivar.E &nbsp;·&nbsp; NA24B</p>
+  <h1>Blom<em>klassificerare</em></h1>
+  <div class="ornament">✦</div>
+  <p class="subtitle">Identifiera blommor med hjälp av ett neuralt nätverk</p>
+</header>
+
+<!-- ══ MAIN ══ -->
+<main>
+
+  <!-- Status box -->
+  <div class="status-card" id="status-card">
+    <div class="status-indicator loading" id="status-dot"></div>
+    <div class="status-text">
+      <span class="status-label">Modellstatus</span>
+      <span class="status-message" id="status-msg">Laddar modellen, vänligen vänta…</span>
+    </div>
+    <span class="status-badge loading" id="status-badge">Laddar</span>
+  </div>
+
+  <!-- Upload -->
+  <div class="upload-section">
+    <p class="section-title">01 — Ladda upp en bild</p>
+    <div class="drop-zone" id="drop-zone">
+      <input type="file" id="file-input" accept="image/*" />
+      <span class="drop-icon">🌸</span>
+      <p class="drop-cta">Dra &amp; släpp en blomma här</p>
+      <p class="drop-hint">eller klicka för att bläddra &nbsp;·&nbsp; JPG, PNG, WEBP</p>
+    </div>
+    <div id="preview-container">
+      <img id="preview-img" alt="Förhandsgranskning" />
+      <p class="preview-change-hint">Klicka på bilden för att byta</p>
+    </div>
+  </div>
+
+  <!-- Analyse button -->
+  <button id="analyse-btn">Analysera blomma</button>
+
+  <!-- Spinner -->
+  <div class="spinner-wrap" id="spinner">
+    <div class="spinner"></div>
+    <span class="spinner-text">Analyserar…</span>
+  </div>
+
+  <!-- Results -->
+  <div id="results">
+    <p class="section-title">02 — Resultat</p>
+
+    <div class="result-winner">
+      <p class="result-winner-label">Identifierad blomma</p>
+      <p class="result-winner-name" id="winner-name">—</p>
+      <div class="confidence-row">
+        <div class="conf-number" id="conf-number">—</div>
+        <div class="conf-bar-wrap"><div class="conf-bar" id="conf-bar"></div></div>
+        <span class="conf-label">sannolikhet</span>
+      </div>
+      <span class="certainty-tag" id="certainty-tag"></span>
+      <p class="unknown-note" id="unknown-note" style="display:none;"></p>
+    </div>
+
+    <div>
+      <p class="breakdown-title">Alla klasser</p>
+      <div id="breakdown"></div>
+    </div>
+  </div>
+
+</main>
+
+<!-- ══ FOOTER ══ -->
+<footer>
+  <span class="footer-name">Ivar.E</span>
+  <span class="footer-class">NA24B</span>
+  <span class="footer-model">MobileNetV2 · TensorFlow.js · 5 klasser</span>
+</footer>
+
+<!-- ══ SCRIPT ══ -->
+<script>
+  // ── class names (Oxford 5 flowers) ──
+  const CLASS_NAMES = ['Daisy', 'Maskros', 'Ros', 'Solros', 'Tulpan'];
+  const CLASS_EMOJI = ['🌼', '🌻', '🌹', '🌻', '🌷'];
+
+  // ── DOM refs ──
+  const statusDot   = document.getElementById('status-dot');
+  const statusMsg   = document.getElementById('status-msg');
+  const statusBadge = document.getElementById('status-badge');
+  const fileInput   = document.getElementById('file-input');
+  const dropZone    = document.getElementById('drop-zone');
+  const previewCon  = document.getElementById('preview-container');
+  const previewImg  = document.getElementById('preview-img');
+  const analyseBtn  = document.getElementById('analyse-btn');
+  const spinner     = document.getElementById('spinner');
+  const results     = document.getElementById('results');
+  const winnerName  = document.getElementById('winner-name');
+  const confNumber  = document.getElementById('conf-number');
+  const confBar     = document.getElementById('conf-bar');
+  const certaintyTag= document.getElementById('certainty-tag');
+  const breakdown   = document.getElementById('breakdown');
+
+  let model = null;
+  let currentFile = null;
+
+  // ── set status ──
+  function setStatus(state, message) {
+    statusDot.className   = 'status-indicator ' + state;
+    statusBadge.className = 'status-badge ' + state;
+    statusMsg.textContent  = message;
+    const labels = { loading: 'Laddar', ready: 'Redo', error: 'Fel' };
+    statusBadge.textContent = labels[state] || state;
+  }
+
+  // ── load model ──
+  async function loadModel() {
+    setStatus('loading', 'Laddar modellen, vänligen vänta…');
+    try {
+      model = await tf.loadLayersModel('tfjs_model/model.json');
+      // warm up
+      const dummy = tf.zeros([1, 224, 224, 3]);
+      model.predict(dummy).dispose();
+      dummy.dispose();
+      setStatus('ready', 'Modellen är laddad och redo att analysera bilder.');
+    } catch (e) {
+      setStatus('error', 'Kunde inte ladda modellen. Kontrollera att filerna finns i mappen tfjs_model/.');
+      console.error(e);
+    }
+  }
+
+  // ── drag & drop ──
+  dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+  dropZone.addEventListener('drop', e => {
+    e.preventDefault();
+    dropZone.classList.remove('dragover');
+    const f = e.dataTransfer.files[0];
+    if (f && f.type.startsWith('image/')) handleFile(f);
+  });
+
+  // click on preview to change
+  previewImg.addEventListener('click', () => fileInput.click());
+
+  fileInput.addEventListener('change', () => {
+    if (fileInput.files[0]) handleFile(fileInput.files[0]);
+  });
+
+  function handleFile(file) {
+    currentFile = file;
+    const url = URL.createObjectURL(file);
+    previewImg.src = url;
+    previewCon.classList.add('visible');
+    dropZone.classList.add('has-image');
+    dropZone.style.display = 'none';
+    results.classList.remove('visible');
+    analyseBtn.classList.add('visible');
+  }
+
+  // ── preprocess ──
+  function preprocessImage(imgElement) {
+    return tf.tidy(() => {
+      const tensor = tf.browser.fromPixels(imgElement)
+        .resizeBilinear([224, 224])
+        .toFloat();
+      // MobileNetV2 expects [-1, 1] (same as keras preprocess_input)
+      const normalized = tensor.div(127.5).sub(1.0);
+      return normalized.expandDims(0);
+    });
+  }
+
+  // ── analyse ──
+  analyseBtn.addEventListener('click', async () => {
+    if (!model) { alert('Modellen är inte laddad ännu. Vänta lite och försök igen.'); return; }
+    if (!currentFile) return;
+
+    analyseBtn.disabled = true;
+    spinner.classList.add('visible');
+    results.classList.remove('visible');
+
+    // ensure image is loaded
+    const img = new Image();
+    img.src = previewImg.src;
+    await new Promise(res => { img.onload = res; img.onerror = res; });
+
+    try {
+      const tensor = preprocessImage(img);
+      const predTensor = model.predict(tensor);
+      const probs = await predTensor.data();
+      tensor.dispose();
+      predTensor.dispose();
+
+      showResults(Array.from(probs));
+    } catch (err) {
+      alert('Ett fel uppstod vid analysen: ' + err.message);
+      console.error(err);
+    }
+
+    spinner.classList.remove('visible');
+    analyseBtn.disabled = false;
+  });
+
+  // ── show results ──
+  function showResults(probs) {
+    // find best
+    const maxIdx = probs.indexOf(Math.max(...probs));
+    const maxProb = probs[maxIdx];
+    const pct = (maxProb * 100).toFixed(1);
+
+    const unknownNote = document.getElementById('unknown-note');
+
+    // Certainty thresholds:
+    // >= 0.75  → Hög säkerhet
+    // 0.50–0.74 → Osäker
+    // 0.25–0.49 → Mycket osäker
+    // < 0.25   → Annat (okänd bild)
+    const THRESHOLD_HIGH        = 0.75;
+    const THRESHOLD_UNCERTAIN   = 0.50;
+    const THRESHOLD_VERY_UNCERT = 0.25;
+
+    let cert, certClass, isAnother = false;
+    if (maxProb >= THRESHOLD_HIGH) {
+      cert = '✓ Hög säkerhet'; certClass = 'certainty-high';
+    } else if (maxProb >= THRESHOLD_UNCERTAIN) {
+      cert = '~ Osäker'; certClass = 'certainty-medium';
+    } else if (maxProb >= THRESHOLD_VERY_UNCERT) {
+      cert = '⚠ Mycket osäker'; certClass = 'certainty-low';
+    } else {
+      cert = '✕ Okänd bild — Annat'; certClass = 'certainty-verylow';
+      isAnother = true;
+    }
+
+    if (isAnother) {
+      winnerName.innerHTML = '❓ <span>Annat</span>';
+      unknownNote.textContent =
+        'Modellen kan inte identifiera en känd blomma i bilden. ' +
+        'Prova en tydligare bild av en daisy, maskros, ros, solros eller tulpan.';
+      unknownNote.style.display = 'block';
+    } else {
+      winnerName.innerHTML = CLASS_EMOJI[maxIdx] + ' <span>' + CLASS_NAMES[maxIdx] + '</span>';
+      unknownNote.style.display = 'none';
+    }
+
+    confNumber.textContent = pct + '%';
+
+    // animate confidence bar
+    requestAnimationFrame(() => {
+      setTimeout(() => { confBar.style.width = pct + '%'; }, 50);
+    });
+
+    certaintyTag.textContent = cert;
+    certaintyTag.className = 'certainty-tag ' + certClass;
+
+    // update card left border color to reflect certainty level
+    const card = document.querySelector('.result-winner');
+    const borderColors = {
+      'certainty-high':    'var(--sage)',
+      'certainty-medium':  'var(--gold)',
+      'certainty-low':     'var(--rose)',
+      'certainty-verylow': '#aaa',
+    };
+    card.style.borderLeftColor = borderColors[certClass] || 'var(--gold)';
+
+    // breakdown
+    breakdown.innerHTML = '';
+    const sorted = probs.map((p, i) => ({ p, i })).sort((a, b) => b.p - a.p);
+    sorted.forEach(({ p, i }, rank) => {
+      const row = document.createElement('div');
+      row.className = 'class-row';
+      const isWinner = i === maxIdx && !isAnother;
+      row.innerHTML = `
+        <span class="class-name${isWinner ? ' winner' : ''}">${CLASS_EMOJI[i]} ${CLASS_NAMES[i]}</span>
+        <div class="class-bar-wrap">
+          <div class="class-bar ${isWinner ? 'winner' : 'other'}" data-width="${(p*100).toFixed(1)}"></div>
+        </div>
+        <span class="class-pct">${(p*100).toFixed(1)}%</span>
+      `;
+      breakdown.appendChild(row);
+    });
+
+    results.classList.add('visible');
+
+    // animate bars
+    requestAnimationFrame(() => {
+      setTimeout(() => {
+        document.querySelectorAll('.class-bar[data-width]').forEach((bar, idx) => {
+          setTimeout(() => {
+            bar.style.width = bar.dataset.width + '%';
+          }, idx * 80);
+        });
+      }, 60);
+    });
+  }
+
+  // ── init ──
+  loadModel();
+</script>
+</body>
+</html>
